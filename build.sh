@@ -1,13 +1,14 @@
 #!/bin/zsh
-# 英かな.app をビルドして dist/ に作成する(Apple Silicon + Intel のユニバーサルバイナリ)
+# Eikana.app をビルドして dist/ に作成する(Apple Silicon + Intel のユニバーサルバイナリ)
+# ここでは開発用の ad-hoc 署名まで。配布用は ./notarize-and-release.sh を使う
 set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release --triple arm64-apple-macosx
 swift build -c release --triple x86_64-apple-macosx
 
-APP="dist/英かな.app"
-rm -rf "$APP"
+APP="dist/Eikana.app"
+rm -rf "$APP" "dist/英かな.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 lipo -create \

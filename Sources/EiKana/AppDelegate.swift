@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "⌘あ"
-        item.button?.toolTip = "英かな — 左⌘で英数 / 右⌘でかな"
+        item.button?.toolTip = "Eikana — 左⌘で英数 / 右⌘でかな"
 
         let menu = NSMenu()
         menu.delegate = self
@@ -135,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
-            title: "英かな を終了",
+            title: "Eikana を終了",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
