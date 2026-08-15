@@ -132,6 +132,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ax.target = self
         menu.addItem(ax)
 
+        let bugReport = NSMenuItem(
+            title: "バグを報告…",
+            action: #selector(reportBug(_:)),
+            keyEquivalent: ""
+        )
+        bugReport.target = self
+        menu.addItem(bugReport)
+
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
@@ -223,6 +231,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.runModal()
         }
         refreshMenuState()
+    }
+
+    @objc private func reportBug(_ sender: NSMenuItem) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let body = """
+        ■ どんな不具合ですか？
+        （ここに書いてください）
+
+        ■ 直前に何をしましたか？（再現手順）
+        （ここに書いてください）
+
+        ---
+        アプリ: Eikana v\(version)
+        macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
+        """
+
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "manablog.ai@gmail.com"
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: "【バグ報告】Eikana v\(version)"),
+            URLQueryItem(name: "body", value: body),
+        ]
+        guard let url = components.url else { return }
+        if !NSWorkspace.shared.open(url) {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "メールクライアントを開けませんでした"
+            alert.informativeText = "お手数ですが manablog.ai@gmail.com へ直接お送りください。"
+            alert.runModal()
+        }
     }
 
     @objc private func openAccessibilitySettings(_ sender: NSMenuItem) {
