@@ -1,0 +1,50 @@
+# Xcode プロジェクト(Eikana.xcodeproj)の定義。変更したら `xcodegen generate` で再生成してコミットする。
+# 単押し判定のテストは SwiftPM(Package.swift / `swift test`)で行う。
+name: Eikana
+options:
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: HY76D57XYN
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.2.1"
+    CURRENT_PROJECT_VERSION: "4"
+targets:
+  EiKanaCore:
+    type: library.static
+    platform: macOS
+    sources:
+      - Sources/EiKanaCore
+    settings:
+      base:
+        PRODUCT_NAME: EiKanaCore
+  Eikana:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/EiKana
+      - path: Resources/AppIcon.icns
+        buildPhase: resources
+    dependencies:
+      - target: EiKanaCore
+    settings:
+      base:
+        PRODUCT_NAME: Eikana
+        EXECUTABLE_NAME: EiKana
+        PRODUCT_MODULE_NAME: EiKana
+        PRODUCT_BUNDLE_IDENTIFIER: com.subdiox.eikana
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+schemes:
+  Eikana:
+    build:
+      targets:
+        Eikana: all
+    archive:
+      config: Release

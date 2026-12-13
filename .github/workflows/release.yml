@@ -1,20 +1,19 @@
 name: Release
 
-# GitHub で Release を publish すると、タグのバージョンでビルド → Developer ID 署名 →
-# 公証 → ステープルし、Eikana.zip をその Release に添付する。
+# GitHub で Release を publish すると、タグのバージョンで archive → Developer ID 署名 → 公証 → ステープルし、
+# Eikana.zip をその Release に添付する。Actions タブから手動実行すると、Release には添付せず
+# Artifact として保存する(署名・公証の動作確認用)。
 #
-# 必要な Secrets:
-#   DEVELOPER_ID_P12_BASE64    Developer ID Application 証明書+秘密鍵の .p12 を base64 にしたもの
-#   DEVELOPER_ID_P12_PASSWORD  その .p12 のパスワード
-#   NOTARY_API_KEY_BASE64      App Store Connect のチームAPIキー(.p8、アクセス: デベロッパ)を base64 にしたもの
-#   NOTARY_API_KEY_ID          その API キーのキーID
-#   NOTARY_API_ISSUER_ID       発行者ID
-#
+# Developer ID 証明書は Apple のクラウド管理証明書を使うので .p12 は不要。必要な Secrets:
+#   ASC_API_KEY_BASE64   App Store Connect のチームAPIキー(.p8、アクセス: Admin)を base64 にしたもの
+#   ASC_API_KEY_ID       そのキーのキーID
+#   ASC_API_ISSUER_ID    発行者ID
 # ローカルでは signing-secrets(~/.local/bin)で一括登録している。
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,58 +24,44 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # runner コンテキストはジョブの env では使えないので、ここで後続ステップ用に設定する
-      - name: Set paths
-        run: echo "KEYCHAIN_PATH=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
-
-      - name: Set version from tag
+      - name: Set version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::タグは vX.Y.Z 形式にしてください (実際: $GITHUB_REF_NAME)"
-            exit 1
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::タグは vX.Y.Z 形式にしてください (実際: $GITHUB_REF_NAME)"
+              exit 1
+            fi
+            echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
           fi
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Resources/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Resources/Info.plist
+          echo "CURRENT_PROJECT_VERSION=${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Test
         run: swift test
 
-      - name: Build
-        run: ./build.sh
-
-      - name: Import signing certificate
+      - name: Archive, sign and notarize
         env:
-          P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
         run: |
-          KEYCHAIN_PASSWORD="$(uuidgen)"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" -P "$P12_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/cert.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
-          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
-
-      - name: Sign and notarize
-        env:
-          API_KEY_BASE64: ${{ secrets.NOTARY_API_KEY_BASE64 }}
-          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
-          NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
-        run: |
-          export NOTARY_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-          echo "$API_KEY_BASE64" | base64 --decode > "$NOTARY_API_KEY_PATH"
-          ./notarize-and-release.sh
+          export ASC_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          echo "$API_KEY_BASE64" | base64 --decode > "$ASC_API_KEY_PATH"
+          ./release.sh
 
       - name: Upload to release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/Eikana.zip --clobber
 
-      - name: Remove signing keychain and API key
+      - name: Upload artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eikana
+          path: dist/Eikana.zip
+
+      - name: Remove API key
         if: always()
-        run: |
-          security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

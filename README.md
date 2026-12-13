@@ -33,7 +33,7 @@ US配列キーボードでも、JISキーボードの英数/かなキーと同�
 
 ### 方法2: ソースからビルド
 
-Xcode は不要です(Command Line Tools のみでビルドできます)。
+Xcode が必要です(`xcodebuild` でビルドします)。
 
 ```sh
 git clone https://github.com/subdiox/eikana.git
@@ -65,11 +65,15 @@ macOS 26 では入力システム全体がデッドロックしてMacが操作�
   (スクリプトが古い許可を自動でリセットします)
 - 単押し判定のテスト: `swift test`(判定ロジックは `Sources/EiKanaCore` に分離してあり、CGEvent なしでテストできます)
 - アイコンの再生成: `swift Scripts/make_icon.swift Resources/AppIcon.icns`
+- Xcode プロジェクトは `project.yml` から [XcodeGen](https://github.com/yonaskolb/XcodeGen) で生成しています。
+  設定やファイル構成を変えたら `xcodegen generate` で `Eikana.xcodeproj` を再生成してコミットしてください
+  (CI で差分がないかチェックしています)
 - 配布: GitHub で `vX.Y.Z` タグの Release を publish すると、CI(`.github/workflows/release.yml`)が
-  タグのバージョンでビルド → Developer ID 署名 → 公証まで行い、`Eikana.zip` を Release に添付します
-- 手元で配布物を作る場合: `./build.sh && ./notarize-and-release.sh`
-  (`xcrun notarytool store-credentials notary` で公証の認証情報を登録しておく。
-  API キーを使う場合は `NOTARY_API_KEY_PATH` / `NOTARY_API_KEY_ID` / `NOTARY_API_ISSUER_ID` を渡す)
+  タグのバージョンで archive → Developer ID 署名 → 公証まで行い、`Eikana.zip` を Release に添付します。
+  署名には App Store Connect の Admin API キーで Apple のクラウド管理証明書を使うので、証明書(.p12)の登録は不要です。
+  Actions タブから Release ワークフローを手動実行すると、Release を作らずに署名・公証だけ試せます
+- 手元で配布物を作る場合: `./release.sh`
+  (キーチェーンの Developer ID 証明書で署名し、`xcrun notarytool store-credentials notary` で登録した認証情報で公証)
 
 ## ライセンス
 
