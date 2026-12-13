@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.manabu.eikana</string>
+	<string>com.subdiox.eikana</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -29,6 +29,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>ローカルビルド(オリジナル: iMasanari/cmd-eikana)</string>
+	<string>© 2026 manabubannai, subdiox(MIT License / オリジナル: iMasanari/cmd-eikana)</string>
 </dict>
 </plist>

@@ -36,7 +36,7 @@ US配列キーボードでも、JISキーボードの英数/かなキーと同�
 Xcode は不要です(Command Line Tools のみでビルドできます)。
 
 ```sh
-git clone https://github.com/manabubannai/eikana.git
+git clone https://github.com/subdiox/eikana.git
 cd eikana
 ./install.sh
 ```
@@ -65,7 +65,11 @@ macOS 26 では入力システム全体がデッドロックしてMacが操作�
   (スクリプトが古い許可を自動でリセットします)
 - 単押し判定のテスト: `swift test`(判定ロジックは `Sources/EiKanaCore` に分離してあり、CGEvent なしでテストできます)
 - アイコンの再生成: `swift Scripts/make_icon.swift Resources/AppIcon.icns`
-- 配布用(署名+公証+zip): `./build.sh && ./notarize-and-release.sh`
+- 配布: GitHub で `vX.Y.Z` タグの Release を publish すると、CI(`.github/workflows/release.yml`)が
+  タグのバージョンでビルド → Developer ID 署名 → 公証まで行い、`Eikana.zip` を Release に添付します
+- 手元で配布物を作る場合: `./build.sh && ./notarize-and-release.sh`
+  (`xcrun notarytool store-credentials notary` で公証の認証情報を登録しておく。
+  API キーを使う場合は `NOTARY_API_KEY_PATH` / `NOTARY_API_KEY_ID` / `NOTARY_API_ISSUER_ID` を渡す)
 
 ## ライセンス
 

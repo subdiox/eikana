@@ -249,21 +249,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
         """
 
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = "manablog.ai@gmail.com"
+        // GitHub Issues の新規作成画面を、タイトルと本文を埋めた状態で開く
+        var components = URLComponents(string: "https://github.com/subdiox/eikana/issues/new")!
         components.queryItems = [
-            URLQueryItem(name: "subject", value: "【バグ報告】Eikana v\(version)"),
+            URLQueryItem(name: "title", value: "【バグ報告】Eikana v\(version)"),
             URLQueryItem(name: "body", value: body),
+            URLQueryItem(name: "labels", value: "bug"),
         ]
         guard let url = components.url else { return }
-        if !NSWorkspace.shared.open(url) {
-            NSApp.activate(ignoringOtherApps: true)
-            let alert = NSAlert()
-            alert.messageText = "メールクライアントを開けませんでした"
-            alert.informativeText = "お手数ですが manablog.ai@gmail.com へ直接お送りください。"
-            alert.runModal()
-        }
+        NSWorkspace.shared.open(url)
     }
 
     @objc private func openAccessibilitySettings(_ sender: NSMenuItem) {

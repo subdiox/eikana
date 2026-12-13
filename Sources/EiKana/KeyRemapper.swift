@@ -18,7 +18,7 @@ final class KeyRemapper {
     private static let leftCommandDeviceFlag: UInt64 = 0x0000_0008   // NX_DEVICELCMDKEYMASK
     private static let rightCommandDeviceFlag: UInt64 = 0x0000_0010  // NX_DEVICERCMDKEYMASK
 
-    private static let logger = Logger(subsystem: "local.manabu.eikana", category: "KeyRemapper")
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.subdiox.eikana", category: "KeyRemapper")
 
     /// タップのコールバックから main actor へ渡す、イベントのうち必要な値だけ
     private struct TapEvent: Sendable {

@@ -1,10 +1,20 @@
-# 英かな
+# Eikana
 
-⌘単押しで英数/かな切替するmacOSメニューバーアプリ（Swift/SPM、v1.1.0リリース済み）。
-重要な制約: CGEventTapコールバック内で同期的にキー送出するとmacOS 26で入力システムがデッドロックする。送出は必ず非同期で。
+macOS menu bar app that switches to Eisu / Kana when the left / right Command key is pressed alone (Swift / SwiftPM).
+Fork of manabubannai/eikana, distributed under subdiox (bundle ID `com.subdiox.eikana`, Team ID `HY76D57XYN`).
 
-## ポートフォリオ連携
+## Critical constraints
 
-- 全プロジェクトの俯瞰: `~/Documents/portfolio-brain/INDEX.md`
-- このプロジェクトの1枚メモ: `~/Documents/portfolio-brain/apps/eikana.md`
-- 大きな変更（バージョンアップ・公開状況の変化）をしたら上記1枚メモも更新すること
+- Never post key events synchronously inside the CGEventTap callback: on macOS 26 it deadlocks the whole input system. Post asynchronously (a `Task` on the main actor, run after the callback returns).
+- Create the tap at session level (`.cgSessionEventTap`), never `.cghidEventTap`.
+
+## Layout
+
+- `Sources/EiKanaCore`: pure single-press detection (`SinglePressDetector`), no CGEvent. Unit-tested with `swift test`.
+- `Sources/EiKana`: event tap (`KeyRemapper`) and menu bar UI (`AppDelegate`).
+
+## Release
+
+- Publishing a GitHub Release tagged `vX.Y.Z` runs `.github/workflows/release.yml`: sets the version from the tag, builds, signs with Developer ID, notarizes, and attaches `Eikana.zip`.
+- `Resources/Info.plist` version in the repo is not bumped by CI; the tag is the source of truth.
+- Local equivalent: `./build.sh && ./notarize-and-release.sh` (keychain profile `notary`).

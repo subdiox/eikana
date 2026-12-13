@@ -10,7 +10,7 @@ rm -rf "/Applications/Eikana.app" "/Applications/英かな.app"
 ditto "dist/Eikana.app" "/Applications/Eikana.app"
 
 # ad-hoc署名は再ビルドで変わるため、古いアクセシビリティ許可をリセットする
-tccutil reset Accessibility local.manabu.eikana >/dev/null 2>&1 || true
+tccutil reset Accessibility com.subdiox.eikana >/dev/null 2>&1 || true
 
 open "/Applications/Eikana.app"
 
