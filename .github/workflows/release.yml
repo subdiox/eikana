@@ -23,7 +23,7 @@ jobs:
   release:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # runner コンテキストはジョブの env では使えないので、ここで後続ステップ用に設定する
       - name: Set paths
