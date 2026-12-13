@@ -1,4 +1,4 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 import PackageDescription
 
 let package = Package(
@@ -7,9 +7,20 @@ let package = Package(
         .macOS(.v13)
     ],
     targets: [
+        // CGEvent に依存しない純粋な単押し判定ロジック(ユニットテスト対象)
+        .target(
+            name: "EiKanaCore",
+            path: "Sources/EiKanaCore"
+        ),
         .executableTarget(
             name: "EiKana",
+            dependencies: ["EiKanaCore"],
             path: "Sources/EiKana"
-        )
+        ),
+        .testTarget(
+            name: "EiKanaCoreTests",
+            dependencies: ["EiKanaCore"],
+            path: "Tests/EiKanaCoreTests"
+        ),
     ]
 )

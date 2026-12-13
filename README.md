@@ -63,6 +63,7 @@ macOS 26 では入力システム全体がデッドロックしてMacが操作�
 - ソース変更後は `./install.sh` で再ビルド+再インストール。
   ad-hoc署名のため再ビルドすると署名が変わり、アクセシビリティの許可の再登録が必要になります
   (スクリプトが古い許可を自動でリセットします)
+- 単押し判定のテスト: `swift test`(判定ロジックは `Sources/EiKanaCore` に分離してあり、CGEvent なしでテストできます)
 - アイコンの再生成: `swift Scripts/make_icon.swift Resources/AppIcon.icns`
 - 配布用(署名+公証+zip): `./build.sh && ./notarize-and-release.sh`
 

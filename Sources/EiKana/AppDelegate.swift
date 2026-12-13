@@ -2,10 +2,11 @@ import AppKit
 import ApplicationServices
 import ServiceManagement
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let remapper = KeyRemapper()
-    private var permissionTimer: Timer?
+    private var permissionTask: Task<Void, Never>?
 
     private var statusLineItem: NSMenuItem?
     private var toggleItem: NSMenuItem?
@@ -44,12 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // 変換動作中はマーカーファイルを置き、正常終了時に消す。
     // 起動時にマーカーが残っていたら前回はフリーズ→強制再起動だった可能性が高い。
 
-    private var crashGuardURL: URL {
+    private lazy var crashGuardURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("EiKana", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("tap-active")
-    }
+    }()
 
     private func checkAndClearCrashGuard() -> Bool {
         let exists = FileManager.default.fileExists(atPath: crashGuardURL.path)
@@ -176,20 +177,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - アクセシビリティ許可
 
     private func promptForAccessibility() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        // kAXTrustedCheckOptionPrompt はグローバル変数で Swift 6 では参照できないため、同じ値の文字列を使う
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         AXIsProcessTrustedWithOptions(options)
 
         // 許可されたら自動で変換を開始する
-        permissionTimer?.invalidate()
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
-            guard let self else {
-                timer.invalidate()
-                return
-            }
-            if AXIsProcessTrusted() {
-                timer.invalidate()
-                self.permissionTimer = nil
-                self.updateRemapperState()
+        permissionTask?.cancel()
+        permissionTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                if AXIsProcessTrusted() {
+                    self.permissionTask = nil
+                    self.updateRemapperState()
+                    return
+                }
             }
         }
     }

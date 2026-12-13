@@ -1,10 +1,12 @@
 import AppKit
 import CoreGraphics
+import EiKanaCore
 import os.log
 
 /// 左右のコマンドキーの「単押し」を英数/かなキーに変換する。
-/// ⌘を押してから離すまでの間に他のキー入力・クリック・スクロールがあった場合は何もしないので、
-/// ⌘C などのショートカットや ⌘クリックには影響しない。
+/// 単押しかどうかの判定は `SinglePressDetector` に任せ、ここでは CGEvent との変換と
+/// イベントタップの管理だけを行う。
+@MainActor
 final class KeyRemapper {
     private static let leftCommandKeyCode: Int64 = 55   // kVK_Command
     private static let rightCommandKeyCode: Int64 = 54  // kVK_RightCommand
@@ -18,15 +20,16 @@ final class KeyRemapper {
 
     private static let logger = Logger(subsystem: "local.manabu.eikana", category: "KeyRemapper")
 
-    /// キー送信は必ずタップのコールバックを抜けてから行う(下記 postKeyPress 参照)
-    private let postQueue = DispatchQueue(label: "local.manabu.eikana.post")
+    /// タップのコールバックから main actor へ渡す、イベントのうち必要な値だけ
+    private struct TapEvent: Sendable {
+        let type: CGEventType
+        let keyCode: Int64
+        let flags: UInt64
+    }
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-
-    /// 単押し判定中のキーコード。⌘が押されたらセットし、
-    /// 離される前に他の入力があれば nil に戻す。
-    private var candidateKeyCode: Int64?
+    private var detector = SinglePressDetector()
 
     var isRunning: Bool { eventTap != nil }
 
@@ -45,22 +48,38 @@ final class KeyRemapper {
         }
 
         let callback: CGEventTapCallBack = { _, type, event, userInfo in
+            // イベントは書き換えずにそのまま返す。所有権を増やさないよう passUnretained で返す
             guard let userInfo else { return Unmanaged.passUnretained(event) }
-            let remapper = Unmanaged<KeyRemapper>.fromOpaque(userInfo).takeUnretainedValue()
-            remapper.handle(type: type, event: event)
+            let tapEvent = TapEvent(
+                type: type,
+                keyCode: event.getIntegerValueField(.keyboardEventKeycode),
+                flags: event.flags.rawValue
+            )
+            // ランループソースはメインランループに登録しているので、ここは必ずメインスレッド
+            MainActor.assumeIsolated {
+                Unmanaged<KeyRemapper>.fromOpaque(userInfo).takeUnretainedValue().handle(tapEvent)
+            }
             return Unmanaged.passUnretained(event)
         }
 
-        // タップは必ずセッションレベルに作る。HIDレベル (.cghidEventTap) に作ると
-        // macOS 26 ではキー送信との組み合わせで入力システム全体がデッドロックする。
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
-            callback: callback,
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else {
+        // - listenOnly: イベントを書き換えないので、入力をせき止めない listenOnly で十分。
+        //   コールバックが詰まってもシステムの入力配送を巻き込まない。
+        // - セッションレベル: HIDレベル (.cghidEventTap) に作ると macOS 26 では
+        //   キー送信との組み合わせで入力システム全体がデッドロックする。
+        // listenOnly が作れない環境(入力監視の扱いが異なる macOS など)では、従来の defaultTap に戻す。
+        // どちらでもイベントはそのまま返すので挙動は同じ。
+        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+        let makeTap = { (options: CGEventTapOptions) in
+            CGEvent.tapCreate(
+                tap: .cgSessionEventTap,
+                place: .headInsertEventTap,
+                options: options,
+                eventsOfInterest: mask,
+                callback: callback,
+                userInfo: userInfo
+            )
+        }
+        guard let tap = makeTap(.listenOnly) ?? makeTap(.defaultTap) else {
             Self.logger.error("イベントタップの作成に失敗")
             return false
         }
@@ -75,7 +94,7 @@ final class KeyRemapper {
     }
 
     func stop() {
-        candidateKeyCode = nil
+        detector.reset()
         if let source = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
             runLoopSource = nil
@@ -87,55 +106,52 @@ final class KeyRemapper {
         }
     }
 
-    private func handle(type: CGEventType, event: CGEvent) {
-        switch type {
+    private func handle(_ event: TapEvent) {
+        switch event.type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // タイムアウト等でシステムに無効化されたら自動復帰する
-            Self.logger.warning("タップが無効化されたため再有効化 (type: \(type.rawValue))")
-            candidateKeyCode = nil
+            Self.logger.warning("タップが無効化されたため再有効化 (type: \(event.type.rawValue))")
+            detector.reset()
             if let tap = eventTap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
-        case .flagsChanged:
-            handleFlagsChanged(event: event)
         default:
-            // 通常のキー入力・クリック・スクロールが挟まったら単押しではない
-            candidateKeyCode = nil
+            if let side = detector.handle(Self.detectorInput(for: event), at: .now) {
+                postKeyPress(side == .left ? Self.eisuKeyCode : Self.kanaKeyCode)
+            }
         }
     }
 
-    private func handleFlagsChanged(event: CGEvent) {
-        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+    private static func detectorInput(for event: TapEvent) -> SinglePressDetector.Input {
+        guard event.type == .flagsChanged else {
+            // 通常のキー入力・クリック・スクロール
+            return .otherInput
+        }
 
-        let deviceFlag: UInt64
-        switch keyCode {
-        case Self.leftCommandKeyCode:
-            deviceFlag = Self.leftCommandDeviceFlag
-        case Self.rightCommandKeyCode:
-            deviceFlag = Self.rightCommandDeviceFlag
+        let side: CommandSide
+        let ownFlag: UInt64
+        let otherFlag: UInt64
+        switch event.keyCode {
+        case leftCommandKeyCode:
+            (side, ownFlag, otherFlag) = (.left, leftCommandDeviceFlag, rightCommandDeviceFlag)
+        case rightCommandKeyCode:
+            (side, ownFlag, otherFlag) = (.right, rightCommandDeviceFlag, leftCommandDeviceFlag)
         default:
-            // ⌘以外の修飾キー(shift 等)の変化も単押しを打ち消す
-            candidateKeyCode = nil
-            return
+            // ⌘以外の修飾キー(shift 等)の変化
+            return .otherInput
         }
 
-        let isKeyDown = event.flags.rawValue & deviceFlag != 0
-        if isKeyDown {
-            candidateKeyCode = keyCode
-        } else {
-            let shouldFire = candidateKeyCode == keyCode
-            candidateKeyCode = nil
-            if shouldFire {
-                postKeyPress(keyCode == Self.leftCommandKeyCode ? Self.eisuKeyCode : Self.kanaKeyCode)
-            }
+        if event.flags & ownFlag != 0 {
+            return .commandDown(side, otherCommandHeld: event.flags & otherFlag != 0)
         }
+        return .commandUp(side)
     }
 
     private func postKeyPress(_ keyCode: CGKeyCode) {
         // タップのコールバック内から同期的に post すると、イベント配送がこのコールバックの
         // 完了を待ったままデッドロックし、システム全体の入力が固まる(強制再起動になる)。
-        // 必ず別キューに逃してコールバックを先に返す。
-        postQueue.async {
+        // Task で main actor の次のジョブに回し、コールバックを先に返す。
+        Task {
             Self.logger.info("キー送出: \(keyCode)")
             let source = CGEventSource(stateID: .hidSystemState)
             CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true)?.post(tap: .cghidEventTap)
