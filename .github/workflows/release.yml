@@ -22,10 +22,12 @@ permissions:
 jobs:
   release:
     runs-on: macos-15
-    env:
-      KEYCHAIN_PATH: ${{ runner.temp }}/signing.keychain-db
     steps:
       - uses: actions/checkout@v4
+
+      # runner コンテキストはジョブの env では使えないので、ここで後続ステップ用に設定する
+      - name: Set paths
+        run: echo "KEYCHAIN_PATH=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
 
       - name: Set version from tag
         run: |
