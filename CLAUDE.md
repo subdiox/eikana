@@ -12,10 +12,11 @@ Fork of manabubannai/eikana, distributed under subdiox (bundle ID `com.subdiox.e
 
 - `Sources/EiKanaCore`: pure single-press detection (`SinglePressDetector`), no CGEvent. Unit-tested with `swift test` (SwiftPM, `Package.swift`).
 - `Sources/EiKana`: event tap (`KeyRemapper`) and menu bar UI (`AppDelegate`).
-- The app is built with Xcode: `Eikana.xcodeproj` is generated from `project.yml` by XcodeGen. After changing targets, settings or files, run `xcodegen generate` and commit the project (CI fails if it is stale). Versions come from `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`; `Resources/Info.plist` only references build settings.
+- The app is built with Xcode: `Eikana.xcodeproj` is generated from `project.yml` by XcodeGen. After changing targets, settings or files, run `xcodegen generate` and commit the project. Versions come from `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`; `Resources/Info.plist` only references build settings.
 
 ## Release
 
 - Publishing a GitHub Release tagged `vX.Y.Z` runs `.github/workflows/release.yml`: `swift test`, then `./release.sh` archives (ad-hoc, with `--options=runtime`), exports with Developer ID, notarizes, staples and attaches `Eikana.zip`. Running the workflow manually does the same and uploads an artifact instead.
-- CI signs with Apple's cloud-managed Developer ID certificate through an App Store Connect team API key with **Admin** access (Developer access cannot use cloud-managed certificates), so no .p12 is stored. Secrets: `ASC_API_KEY_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, synced from the local keychain with `~/.local/bin/signing-secrets`.
-- Locally, `./release.sh` without `ASC_API_*` signs with the keychain certificate and notarizes with the `notary` notarytool profile.
+- Signing always uses the "Developer ID Application" certificate in the keychain; CI imports it from a .p12. Apple's cloud-managed Developer ID certificate cannot be used when xcodebuild authenticates with an App Store Connect API key (fails with "Cloud signing permission error", even with an Admin key), so don't try `-allowProvisioningUpdates -authenticationKey*` for export.
+- CI notarizes with an App Store Connect team API key. Secrets: `DEVELOPER_ID_P12_BASE64`, `DEVELOPER_ID_P12_PASSWORD`, `ASC_API_KEY_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, synced from the local keychain with `~/.local/bin/signing-secrets`.
+- Locally, `./release.sh` without `ASC_API_*` notarizes with the `notary` notarytool profile.

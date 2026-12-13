@@ -4,10 +4,11 @@
 # 環境変数(すべて任意):
 #   MARKETING_VERSION / CURRENT_PROJECT_VERSION   バージョン(省略時は project.yml の値)
 #   ASC_API_KEY_PATH / ASC_API_KEY_ID / ASC_API_ISSUER_ID
-#       App Store Connect のチームAPIキー(アクセス: Admin)。指定すると、Developer ID 証明書は
-#       Apple のクラウド管理証明書を使い(.p12 不要)、公証もこのキーで行う … CI 向け
-#       省略時は、キーチェーンにある Developer ID 証明書で署名し、
-#       NOTARY_PROFILE(既定: notary)の notarytool プロファイルで公証する … ローカル向け
+#       App Store Connect のチームAPIキー。指定するとこのキーで公証する … CI 向け
+#       省略時は NOTARY_PROFILE(既定: notary)の notarytool プロファイルで公証する … ローカル向け
+#
+# 署名は常にキーチェーンにある「Developer ID Application」証明書で行う(CI では .p12 を取り込んでおく)。
+# Apple のクラウド管理証明書は、API キー認証では Developer ID に使えないため使わない。
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,13 +23,8 @@ VERSION_ARGS=()
 [[ -n "${CURRENT_PROJECT_VERSION:-}" ]] && VERSION_ARGS+=(CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION")
 
 if [[ -n "${ASC_API_KEY_PATH:-}" ]]; then
-    XCODE_AUTH=(-allowProvisioningUpdates
-        -authenticationKeyPath "$ASC_API_KEY_PATH"
-        -authenticationKeyID "$ASC_API_KEY_ID"
-        -authenticationKeyIssuerID "$ASC_API_ISSUER_ID")
     NOTARY_AUTH=(--key "$ASC_API_KEY_PATH" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID")
 else
-    XCODE_AUTH=()
     NOTARY_AUTH=(--keychain-profile "${NOTARY_PROFILE:-notary}")
 fi
 
@@ -48,7 +44,7 @@ xcodebuild archive \
 echo "==> export (Developer ID)"
 xcodebuild -exportArchive \
     -archivePath "$ARCHIVE" -exportOptionsPlist Resources/ExportOptions.plist -exportPath "$EXPORT" \
-    "${XCODE_AUTH[@]}" -quiet
+    -quiet
 ditto "$EXPORT/Eikana.app" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 SIGNATURE_INFO=$(codesign -dv "$APP" 2>&1)
