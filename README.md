@@ -14,6 +14,10 @@ US配列キーボードでも、JISキーボードの英数/かなキーと同�
   (⌘を押してから離すまでに他の入力があると発動しない仕組み)
 - メニューバーの「⌘あ」アイコンから: 有効/無効の切り替え、ログイン時に自動起動、終了
 - クラッシュガード: 変換の動作中に Mac が異常終了した場合、次回は変換オフの状態で安全に起動
+- 自動アップデート: 新しいバージョンを自動で確認・ダウンロードし、次回の起動時に適用([Sparkle](https://sparkle-project.org))。
+  メニューの「アップデートを確認…」からすぐに確認することもできます
+- メニューバーのアイコンを消してしまっても、アプリケーションフォルダから Eikana を開き直すとアイコンが戻り、
+  その場で終了もできます
 
 ## 動作環境
 
@@ -71,6 +75,7 @@ macOS 26 では入力システム全体がデッドロックしてMacが操作�
   タグのバージョンで archive → Developer ID 署名 → 公証まで行い、`Eikana.zip` を Release に添付します。
   署名は Secrets に登録した Developer ID 証明書(.p12)、公証は App Store Connect の API キーで行います。
   Actions タブから Release ワークフローを手動実行すると、Release を作らずに署名・公証だけ試せます
+  あわせて Sparkle 用の `appcast.xml` も添付し、アプリは最新 Release の `appcast.xml` を見て自動アップデートします
 - 手元で配布物を作る場合: `./release.sh`
   (キーチェーンの Developer ID 証明書で署名し、`xcrun notarytool store-credentials notary` で登録した認証情報で公証)
 

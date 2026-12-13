@@ -5,6 +5,10 @@ options:
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.10.1
 settings:
   base:
     DEVELOPMENT_TEAM: HY76D57XYN
@@ -12,6 +16,8 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     MARKETING_VERSION: "1.2.1"
     CURRENT_PROJECT_VERSION: "4"
+    # Sparkle のアップデート署名用の公開鍵(秘密鍵は CI の SPARKLE_ED_PRIVATE_KEY)
+    SPARKLE_PUBLIC_ED_KEY: m7gTchoFIW2LIT7wLoSMLbDTo/LNNzbE+pNvze8duqc=
 targets:
   EiKanaCore:
     type: library.static
@@ -30,6 +36,7 @@ targets:
         buildPhase: resources
     dependencies:
       - target: EiKanaCore
+      - package: Sparkle
     settings:
       base:
         PRODUCT_NAME: Eikana

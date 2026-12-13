@@ -30,6 +30,14 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/subdiox/eikana/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>$(SPARKLE_PUBLIC_ED_KEY)</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 manabubannai, subdiox(MIT License / オリジナル: iMasanari/cmd-eikana)</string>
 </dict>

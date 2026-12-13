@@ -12,6 +12,7 @@
 		5A6230ECE71D4AFC84F6913E /* KeyRemapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B3DDB173EF7526B122C932E /* KeyRemapper.swift */; };
 		6C46CF04A215E84B5BCFA4C1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18142A8A605767B6436841A8 /* AppDelegate.swift */; };
 		A9BED14877E060CB25512275 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5356EC4E9D900455B8D789F9 /* AppIcon.icns */; };
+		D2B02809C6980E033D17CEB7 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = CCD2B5C3FF3A0A8EA7C1367D /* Sparkle */; };
 		E1858D9390E6773FDF8B0004 /* SinglePressDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94993E343F7A5BD4886C4BD1 /* SinglePressDetector.swift */; };
 /* End PBXBuildFile section */
 
@@ -41,6 +42,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1317860E223FBFE2A52FA7E6 /* libEiKanaCore.a in Frameworks */,
+				D2B02809C6980E033D17CEB7 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -136,6 +138,7 @@
 			);
 			name = Eikana;
 			packageProductDependencies = (
+				CCD2B5C3FF3A0A8EA7C1367D /* Sparkle */,
 			);
 			productName = Eikana;
 			productReference = 898AB5CB553A99846220E788 /* Eikana.app */;
@@ -168,6 +171,9 @@
 			);
 			mainGroup = 8D9984C451DC7D57BFD70291;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				760E479DA873B9DBA68A780B /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 96261C6DEE4E4837B365CBF0 /* Products */;
 			projectDirPath = "";
@@ -313,6 +319,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
+				SPARKLE_PUBLIC_ED_KEY = "m7gTchoFIW2LIT7wLoSMLbDTo/LNNzbE+pNvze8duqc=";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -437,6 +444,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
+				SPARKLE_PUBLIC_ED_KEY = "m7gTchoFIW2LIT7wLoSMLbDTo/LNNzbE+pNvze8duqc=";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -475,6 +483,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		760E479DA873B9DBA68A780B /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CCD2B5C3FF3A0A8EA7C1367D /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 760E479DA873B9DBA68A780B /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 43306897808D7848399FEC2E /* Project object */;
 }

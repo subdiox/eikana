@@ -1,8 +1,9 @@
 name: Release
 
 # GitHub で Release を publish すると、タグのバージョンで archive → Developer ID 署名 → 公証 → ステープルし、
-# Eikana.zip をその Release に添付する。Actions タブから手動実行すると、Release には添付せず
-# Artifact として保存する(署名・公証の動作確認用)。
+# Eikana.zip と Sparkle 用の appcast.xml をその Release に添付する(アプリは最新 Release の appcast.xml を
+# 見て自動アップデートする)。Actions タブから手動実行すると、Release には添付せず Artifact として保存する
+# (署名・公証の動作確認用)。
 #
 # 必要な Secrets:
 #   DEVELOPER_ID_P12_BASE64    Developer ID Application 証明書+秘密鍵の .p12 を base64 にしたもの(署名用)
@@ -10,6 +11,7 @@ name: Release
 #   ASC_API_KEY_BASE64         App Store Connect のチームAPIキー(.p8)を base64 にしたもの(公証用)
 #   ASC_API_KEY_ID             そのキーのキーID
 #   ASC_API_ISSUER_ID          発行者ID
+#   SPARKLE_ED_PRIVATE_KEY     Sparkle のアップデート署名用 EdDSA 秘密鍵(generate_keys -x で書き出したもの)
 # (Apple のクラウド管理証明書は API キー認証では Developer ID に使えないため、.p12 が必要)
 # ローカルでは signing-secrets(~/.local/bin)で一括登録している。
 
@@ -68,18 +70,25 @@ jobs:
           echo "$API_KEY_BASE64" | base64 --decode > "$ASC_API_KEY_PATH"
           ./release.sh
 
+      - name: Make appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: Scripts/make-appcast.sh "${{ github.event_name == 'release' && github.ref_name || 'dry-run' }}"
+
       - name: Upload to release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/Eikana.zip --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/Eikana.zip dist/appcast.xml --clobber
 
       - name: Upload artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v5
         with:
           name: Eikana
-          path: dist/Eikana.zip
+          path: |
+            dist/Eikana.zip
+            dist/appcast.xml
 
       - name: Remove signing keychain and API key
         if: always()

@@ -1,11 +1,19 @@
 import AppKit
 import ApplicationServices
 import ServiceManagement
+import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let remapper = KeyRemapper()
+    private let updateDriverDelegate = UpdateDriverDelegate()
+    /// 自動アップデート(Sparkle)。設定は Info.plist の SU* キー
+    private lazy var updaterController = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: updateDriverDelegate
+    )
     private var permissionTask: Task<Void, Never>?
 
     private var statusLineItem: NSMenuItem?
@@ -20,7 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        terminateIfAlreadyRunning()
+        if handOffToRunningInstance() { return }
+        _ = updaterController
         setupStatusItem()
 
         let crashedLastTime = checkAndClearCrashGuard()
@@ -39,6 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         stopRemapper()
+    }
+
+    /// 動作中にアプリケーションフォルダなどから開き直されたとき。
+    /// メニューバーのアイコンを消してしまっても、ここから表示を戻したり終了したりできるようにする。
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        restoreStatusItem()
+        return false
     }
 
     // MARK: - クラッシュガード
@@ -80,19 +96,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 多重起動防止
 
-    private func terminateIfAlreadyRunning() {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
-        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
-        if !others.isEmpty {
+    /// すでに別のプロセスが動いていれば、そちらを開き直して(= 再表示を頼んで)自分は終了する。
+    /// - Returns: 終了する場合は true
+    private func handOffToRunningInstance() -> Bool {
+        guard let bundleID = Bundle.main.bundleIdentifier,
+              let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                  .first(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier })
+        else { return false }
+
+        if let url = running.bundleURL {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in
+                Task { @MainActor in NSApp.terminate(nil) }
+            }
+        } else {
             NSApp.terminate(nil)
         }
+        return true
     }
 
     // MARK: - メニューバー
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        // ⌘ドラッグでメニューバーから外せるようにし、外した状態は autosaveName で保存される。
+        // 外したあとは、アプリを開き直すと restoreStatusItem() で戻せる
+        item.autosaveName = "EikanaStatusItem"
+        item.behavior = .removalAllowed
         item.button?.title = "⌘あ"
         item.button?.toolTip = "Eikana — 左⌘で英数 / 右⌘でかな"
 
@@ -133,6 +162,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ax.target = self
         menu.addItem(ax)
 
+        let update = NSMenuItem(
+            title: "アップデートを確認…",
+            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+            keyEquivalent: ""
+        )
+        update.target = updaterController
+        menu.addItem(update)
+
         let bugReport = NSMenuItem(
             title: "バグを報告…",
             action: #selector(reportBug(_:)),
@@ -154,6 +191,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
         refreshMenuState()
+    }
+
+    private func restoreStatusItem() {
+        statusItem?.isVisible = true
+
+        // システム設定でメニューバーへの表示が許可されていないと、アプリ側からは表示できない。
+        // その場合でも終了や設定変更ができるよう、ダイアログを出す
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Eikana は動作中です"
+        alert.informativeText = "メニューバーに「⌘あ」を表示しました。表示されない場合は、システム設定の「メニューバー」で Eikana を許可してください。"
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "メニューバーの設定を開く…")
+        alert.addButton(withTitle: "Eikana を終了")
+        switch alert.runModal() {
+        case .alertSecondButtonReturn:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
+                NSWorkspace.shared.open(url)
+            }
+        case .alertThirdButtonReturn:
+            NSApp.terminate(nil)
+        default:
+            break
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -264,4 +325,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
         NSWorkspace.shared.open(url)
     }
+}
+
+/// メニューバー常駐アプリ向けに、定期チェックで見つかったアップデートを
+/// 前面に割り込まずに知らせる(Sparkle の "gentle reminders")
+final class UpdateDriverDelegate: NSObject, SPUStandardUserDriverDelegate {
+    nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 }
