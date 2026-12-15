@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// 単押し判定ロジック(EiKanaCore)のテスト用。`swift test` で実行する。
+// 単押し判定と入力ソース切り替えのテスト用。`swift test` で実行する。
 // アプリ本体は Xcode プロジェクト(project.yml → Eikana.xcodeproj)でビルドする。
 let package = Package(
     name: "EiKana",
@@ -13,6 +13,15 @@ let package = Package(
         .target(
             name: "EiKanaCore",
             path: "Sources/EiKanaCore"
+        ),
+        .target(
+            name: "InputSources",
+            dependencies: ["EiKanaCore"],
+            path: "Sources/EiKana/InputSources"
+        ),
+        .testTarget(
+            name: "InputSourcesTests",
+            dependencies: ["InputSources"]
         ),
         .testTarget(
             name: "EiKanaCoreTests",

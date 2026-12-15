@@ -1,4 +1,3 @@
-import Carbon
 import AppKit
 import CoreGraphics
 import EiKanaCore
@@ -28,6 +27,7 @@ final class KeyRemapper {
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var switchTask: Task<Void, Never>?
     private var detector = SinglePressDetector()
 
     var isRunning: Bool { eventTap != nil }
@@ -83,6 +83,8 @@ final class KeyRemapper {
     }
 
     func stop() {
+        switchTask?.cancel()
+        switchTask = nil
         detector.reset()
         if let source = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
@@ -107,9 +109,10 @@ final class KeyRemapper {
         default:
             if let side = detector.handle(Self.detectorInput(for: event), at: .now) {
                 // 入力ソースの変更はタップのコールバックを抜けてから行う。
-                Task { [weak self] in
-                    guard self?.isRunning == true else { return }
-                    Self.selectInputSource(for: side)
+                switchTask?.cancel()
+                switchTask = Task {
+                    guard !Task.isCancelled else { return }
+                    await InputSourceSwitcher.select(side)
                 }
             }
         }
@@ -138,39 +141,5 @@ final class KeyRemapper {
             return .commandDown(side, otherCommandHeld: event.flags & otherFlag != 0)
         }
         return .commandUp(side)
-    }
-
-    static func selectInputSource(for side: CommandSide) {
-        let source = side == .left
-            ? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue()
-            : japaneseInputSource()
-        guard let source else {
-            logger.warning("切り替え先の入力ソースがありません")
-            return
-        }
-        let status = TISSelectInputSource(source)
-        if status != noErr {
-            logger.error("入力ソースの変更に失敗: \(status)")
-        }
-    }
-
-    private static func japaneseInputSource() -> TISInputSource? {
-        // 複数の IME がある場合は直近の日本語 IME のひらがなモードを優先する。
-        let preferred = TISCopyInputSourceForLanguage("ja" as CFString)?.takeRetainedValue()
-        let filter = [
-            kTISPropertyInputModeID as String: "com.apple.inputmethod.Japanese",
-            kTISPropertyInputSourceIsSelectCapable as String: true
-        ] as CFDictionary
-        let modes = TISCreateInputSourceList(filter, false).takeRetainedValue() as! [TISInputSource]
-        if let preferred, let bundle = bundleID(preferred),
-           let match = modes.first(where: { bundleID($0) == bundle }) {
-            return match
-        }
-        return modes.first
-    }
-
-    private static func bundleID(_ source: TISInputSource) -> String? {
-        guard let value = TISGetInputSourceProperty(source, kTISPropertyBundleID) else { return nil }
-        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
     }
 }

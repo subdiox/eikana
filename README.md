@@ -58,7 +58,10 @@ cd eikana
 ## 仕組み
 
 入力監視の許可を使い、セッションレベルの `CGEventTap`（`.listenOnly`）で⌘の単押しを判定します。
-単押しを検出すると、`TISSelectInputSource` で入力ソースを直接切り替えます。
+左右どちらの⌘でも、キー入力を受け取るアプリの Text Services Manager（TSM）に切り替えを依頼します。
+バックグラウンドから入力ソースを変更すると、メニューバーの表示だけが切り替わることがあるためです。
+TSM の非公開 API が利用できない場合や要求が失敗した場合は、公開 API の `TISSelectInputSource` を使います。
+この場合、IME によっては表示と実際の入力が一致しないことがあります。
 キーイベントの送信や書き換えは行いません。旧版に付与したアクセシビリティ権限は解除できます。
 
 - 左⌘は直近のASCII入力に対応した入力ソースを選びます。
@@ -72,7 +75,7 @@ cd eikana
 - ソース変更後は `./install.sh` で再ビルド+再インストール。
   ad-hoc署名のため再ビルドすると署名が変わり、入力監視の許可の再登録が必要になります
   (スクリプトが古い許可を自動でリセットします)
-- 単押し判定のテスト: `swift test`(判定ロジックは `Sources/EiKanaCore` に分離してあり、CGEvent なしでテストできます)
+- 単押し判定と入力ソース切り替えのテスト: `swift test`（システムの入力設定は変更しません）
 - アイコンの再生成: `swift Scripts/make_icon.swift Resources/AppIcon.icns`
 - Xcode プロジェクトは `project.yml` から [XcodeGen](https://github.com/yonaskolb/XcodeGen) で生成しています。
   設定やファイル構成を変えたら `xcodegen generate` で `Eikana.xcodeproj` を再生成してコミットしてください

@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		1317860E223FBFE2A52FA7E6 /* libEiKanaCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CC6F9F1E251DBE43171D90CE /* libEiKanaCore.a */; };
 		397283517A9DDE18E4875CB8 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5891F7415AF2606B015766D1 /* main.swift */; };
+		404A4F4CBC1B97E533E0E5C9 /* InputSourceSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4209845A435C10228C8C5FD /* InputSourceSwitcher.swift */; };
 		5A6230ECE71D4AFC84F6913E /* KeyRemapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B3DDB173EF7526B122C932E /* KeyRemapper.swift */; };
 		6C46CF04A215E84B5BCFA4C1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18142A8A605767B6436841A8 /* AppDelegate.swift */; };
+		734D669156785AE833E9DA5D /* TextServicesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30219439DDE53749D9724E59 /* TextServicesManager.swift */; };
 		A9BED14877E060CB25512275 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5356EC4E9D900455B8D789F9 /* AppIcon.icns */; };
 		D2B02809C6980E033D17CEB7 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = CCD2B5C3FF3A0A8EA7C1367D /* Sparkle */; };
 		E1858D9390E6773FDF8B0004 /* SinglePressDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94993E343F7A5BD4886C4BD1 /* SinglePressDetector.swift */; };
@@ -29,10 +31,12 @@
 /* Begin PBXFileReference section */
 		18142A8A605767B6436841A8 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		1B3DDB173EF7526B122C932E /* KeyRemapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRemapper.swift; sourceTree = "<group>"; };
+		30219439DDE53749D9724E59 /* TextServicesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextServicesManager.swift; sourceTree = "<group>"; };
 		5356EC4E9D900455B8D789F9 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		5891F7415AF2606B015766D1 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		898AB5CB553A99846220E788 /* Eikana.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eikana.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		94993E343F7A5BD4886C4BD1 /* SinglePressDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinglePressDetector.swift; sourceTree = "<group>"; };
+		B4209845A435C10228C8C5FD /* InputSourceSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputSourceSwitcher.swift; sourceTree = "<group>"; };
 		CC6F9F1E251DBE43171D90CE /* libEiKanaCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libEiKanaCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -55,6 +59,15 @@
 				5356EC4E9D900455B8D789F9 /* AppIcon.icns */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		82322BCE611B5DF520AFFE4E /* InputSources */ = {
+			isa = PBXGroup;
+			children = (
+				B4209845A435C10228C8C5FD /* InputSourceSwitcher.swift */,
+				30219439DDE53749D9724E59 /* TextServicesManager.swift */,
+			);
+			path = InputSources;
 			sourceTree = "<group>";
 		};
 		8D9984C451DC7D57BFD70291 = {
@@ -90,6 +103,7 @@
 				18142A8A605767B6436841A8 /* AppDelegate.swift */,
 				1B3DDB173EF7526B122C932E /* KeyRemapper.swift */,
 				5891F7415AF2606B015766D1 /* main.swift */,
+				82322BCE611B5DF520AFFE4E /* InputSources */,
 			);
 			path = EiKana;
 			sourceTree = "<group>";
@@ -229,7 +243,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				6C46CF04A215E84B5BCFA4C1 /* AppDelegate.swift in Sources */,
+				404A4F4CBC1B97E533E0E5C9 /* InputSourceSwitcher.swift in Sources */,
 				5A6230ECE71D4AFC84F6913E /* KeyRemapper.swift in Sources */,
+				734D669156785AE833E9DA5D /* TextServicesManager.swift in Sources */,
 				397283517A9DDE18E4875CB8 /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -293,7 +309,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = HY76D57XYN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -425,7 +441,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = HY76D57XYN;
 				ENABLE_NS_ASSERTIONS = NO;
