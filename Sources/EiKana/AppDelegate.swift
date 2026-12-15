@@ -1,5 +1,5 @@
 import AppKit
-import ApplicationServices
+import CoreGraphics
 import ServiceManagement
 import Sparkle
 
@@ -40,8 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showCrashGuardAlert()
         }
 
-        if !AXIsProcessTrusted() {
-            promptForAccessibility()
+        if isEnabled && !CGPreflightListenEventAccess() {
+            Task { self.promptForInputMonitoring() }
         }
         updateRemapperState()
     }
@@ -154,13 +154,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let ax = NSMenuItem(
-            title: "アクセシビリティ設定を開く…",
-            action: #selector(openAccessibilitySettings(_:)),
+        let monitoringSettings = NSMenuItem(
+            title: "入力監視設定を開く…",
+            action: #selector(openInputMonitoringSettings(_:)),
             keyEquivalent: ""
         )
-        ax.target = self
-        menu.addItem(ax)
+        monitoringSettings.target = self
+        menu.addItem(monitoringSettings)
 
         let update = NSMenuItem(
             title: "アップデートを確認…",
@@ -222,9 +222,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenuState() {
-        let trusted = AXIsProcessTrusted()
+        let trusted = CGPreflightListenEventAccess()
         if !trusted {
-            statusLineItem?.title = "⚠️ アクセシビリティの許可が必要です"
+            statusLineItem?.title = "⚠️ 入力監視の許可が必要です"
         } else if remapper.isRunning {
             statusLineItem?.title = "動作中"
         } else {
@@ -235,12 +235,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem?.button?.appearsDisabled = !(trusted && remapper.isRunning)
     }
 
-    // MARK: - アクセシビリティ許可
+    // MARK: - 入力監視許可
 
-    private func promptForAccessibility() {
-        // kAXTrustedCheckOptionPrompt はグローバル変数で Swift 6 では参照できないため、同じ値の文字列を使う
-        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        AXIsProcessTrustedWithOptions(options)
+    private func promptForInputMonitoring() {
+        guard isEnabled, !CGPreflightListenEventAccess() else {
+            updateRemapperState()
+            return
+        }
+
+        // macOS が許可ダイアログを再表示しない場合も、設定への導線を用意する。
+        NSApp.activate(ignoringOtherApps: true)
+        if CGRequestListenEventAccess() {
+            updateRemapperState()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "入力監視を許可してください"
+        alert.informativeText = "Eikanaは左右の⌘キーの単押しを検出するために入力監視を使います。システム設定の「入力監視」で「Eikana」をオンにしてください。"
+        alert.addButton(withTitle: "入力監視の設定を開く")
+        alert.addButton(withTitle: "あとで")
+        if alert.runModal() == .alertFirstButtonReturn {
+            openInputMonitoringSettings(nil)
+        }
 
         // 許可されたら自動で変換を開始する
         permissionTask?.cancel()
@@ -248,7 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
-                if AXIsProcessTrusted() {
+                if CGPreflightListenEventAccess() {
                     self.permissionTask = nil
                     self.updateRemapperState()
                     return
@@ -260,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - 状態更新
 
     private func updateRemapperState() {
-        if isEnabled && AXIsProcessTrusted() {
+        if isEnabled && CGPreflightListenEventAccess() {
             startRemapper()
         } else {
             stopRemapper()
@@ -272,8 +288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled(_ sender: NSMenuItem) {
         isEnabled.toggle()
-        if isEnabled && !AXIsProcessTrusted() {
-            promptForAccessibility()
+        if isEnabled && !CGPreflightListenEventAccess() {
+            promptForInputMonitoring()
         }
         updateRemapperState()
     }
@@ -321,8 +337,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(url)
     }
 
-    @objc private func openAccessibilitySettings(_ sender: NSMenuItem) {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
+    @objc private func openInputMonitoringSettings(_ sender: NSMenuItem?) {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") else { return }
         NSWorkspace.shared.open(url)
     }
 }

@@ -1,17 +1,16 @@
+import Carbon
 import AppKit
 import CoreGraphics
 import EiKanaCore
 import os.log
 
-/// 左右のコマンドキーの「単押し」を英数/かなキーに変換する。
+/// 左右のコマンドキーの「単押し」を英数/かなの入力ソース切り替えに使う。
 /// 単押しかどうかの判定は `SinglePressDetector` に任せ、ここでは CGEvent との変換と
 /// イベントタップの管理だけを行う。
 @MainActor
 final class KeyRemapper {
     private static let leftCommandKeyCode: Int64 = 55   // kVK_Command
     private static let rightCommandKeyCode: Int64 = 54  // kVK_RightCommand
-    private static let eisuKeyCode: CGKeyCode = 102     // kVK_JIS_Eisu
-    private static let kanaKeyCode: CGKeyCode = 104     // kVK_JIS_Kana
 
     // IOLLEvent.h の device-dependent flags。左右どちらの⌘が押されているかを
     // イベント自身のフラグから正確に判定するために使う。
@@ -62,24 +61,14 @@ final class KeyRemapper {
             return Unmanaged.passUnretained(event)
         }
 
-        // - listenOnly: イベントを書き換えないので、入力をせき止めない listenOnly で十分。
-        //   コールバックが詰まってもシステムの入力配送を巻き込まない。
-        // - セッションレベル: HIDレベル (.cghidEventTap) に作ると macOS 26 では
-        //   キー送信との組み合わせで入力システム全体がデッドロックする。
-        // listenOnly が作れない環境(入力監視の扱いが異なる macOS など)では、従来の defaultTap に戻す。
-        // どちらでもイベントはそのまま返すので挙動は同じ。
-        let userInfo = Unmanaged.passUnretained(self).toOpaque()
-        let makeTap = { (options: CGEventTapOptions) in
-            CGEvent.tapCreate(
-                tap: .cgSessionEventTap,
-                place: .headInsertEventTap,
-                options: options,
-                eventsOfInterest: mask,
-                callback: callback,
-                userInfo: userInfo
-            )
-        }
-        guard let tap = makeTap(.listenOnly) ?? makeTap(.defaultTap) else {
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .listenOnly,
+            eventsOfInterest: mask,
+            callback: callback,
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
             Self.logger.error("イベントタップの作成に失敗")
             return false
         }
@@ -117,7 +106,11 @@ final class KeyRemapper {
             }
         default:
             if let side = detector.handle(Self.detectorInput(for: event), at: .now) {
-                postKeyPress(side == .left ? Self.eisuKeyCode : Self.kanaKeyCode)
+                // 入力ソースの変更はタップのコールバックを抜けてから行う。
+                Task { [weak self] in
+                    guard self?.isRunning == true else { return }
+                    Self.selectInputSource(for: side)
+                }
             }
         }
     }
@@ -147,15 +140,37 @@ final class KeyRemapper {
         return .commandUp(side)
     }
 
-    private func postKeyPress(_ keyCode: CGKeyCode) {
-        // タップのコールバック内から同期的に post すると、イベント配送がこのコールバックの
-        // 完了を待ったままデッドロックし、システム全体の入力が固まる(強制再起動になる)。
-        // Task で main actor の次のジョブに回し、コールバックを先に返す。
-        Task {
-            Self.logger.info("キー送出: \(keyCode)")
-            let source = CGEventSource(stateID: .hidSystemState)
-            CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true)?.post(tap: .cghidEventTap)
-            CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)?.post(tap: .cghidEventTap)
+    static func selectInputSource(for side: CommandSide) {
+        let source = side == .left
+            ? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue()
+            : japaneseInputSource()
+        guard let source else {
+            logger.warning("切り替え先の入力ソースがありません")
+            return
         }
+        let status = TISSelectInputSource(source)
+        if status != noErr {
+            logger.error("入力ソースの変更に失敗: \(status)")
+        }
+    }
+
+    private static func japaneseInputSource() -> TISInputSource? {
+        // 複数の IME がある場合は直近の日本語 IME のひらがなモードを優先する。
+        let preferred = TISCopyInputSourceForLanguage("ja" as CFString)?.takeRetainedValue()
+        let filter = [
+            kTISPropertyInputModeID as String: "com.apple.inputmethod.Japanese",
+            kTISPropertyInputSourceIsSelectCapable as String: true
+        ] as CFDictionary
+        let modes = TISCreateInputSourceList(filter, false).takeRetainedValue() as! [TISInputSource]
+        if let preferred, let bundle = bundleID(preferred),
+           let match = modes.first(where: { bundleID($0) == bundle }) {
+            return match
+        }
+        return modes.first
+    }
+
+    private static func bundleID(_ source: TISInputSource) -> String? {
+        guard let value = TISGetInputSourceProperty(source, kTISPropertyBundleID) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
     }
 }

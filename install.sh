@@ -9,10 +9,10 @@ pkill -x EiKana 2>/dev/null || true
 rm -rf "/Applications/Eikana.app" "/Applications/英かな.app"
 ditto "dist/Eikana.app" "/Applications/Eikana.app"
 
-# ad-hoc署名は再ビルドで変わるため、古いアクセシビリティ許可をリセットする
-tccutil reset Accessibility com.subdiox.eikana >/dev/null 2>&1 || true
+# ad-hoc署名は再ビルドで変わるため、古い入力監視許可をリセットする
+tccutil reset ListenEvent com.subdiox.eikana >/dev/null 2>&1 || true
 
 open "/Applications/Eikana.app"
 
 echo "インストール完了: /Applications/Eikana.app"
-echo "アクセシビリティの許可を求められたら、システム設定で「Eikana」をオンにしてください。"
+echo "入力監視の許可を求められたら、システム設定で「Eikana」をオンにしてください。"
